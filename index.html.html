@@ -1,0 +1,1531 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0f172a">
+    <title>نظام الحضور والتواقيع الآمن • اسماعيل و علي</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Cairo -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Cairo', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #f1f5f9;
+            color: #0f172a;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* منع السكرول العشوائي أثناء الرسم على مربع التوقيع */
+        #signatureCanvas {
+            touch-action: none;
+            cursor: crosshair;
+            background-image: radial-gradient(#cbd5e1 1.25px, transparent 1.25px);
+            background-size: 18px 18px;
+        }
+
+        /* تنسيقات الطباعة الرسمية وملف PDF */
+        @media print {
+            body {
+                background-color: #ffffff !important;
+                color: #000000 !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            .print-sheet {
+                box-shadow: none !important;
+                border: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+            }
+            table {
+                width: 100% !important;
+                border-collapse: collapse !important;
+            }
+            th, td {
+                border: 1px solid #334155 !important;
+                padding: 7px 10px !important;
+                color: #000000 !important;
+            }
+            th {
+                background-color: #e2e8f0 !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            tr {
+                page-break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-14">
+
+    <!-- ===================================================================== -->
+    <!-- 1. بوابة الدخول السرية للممثلين (PIN GATE + اسماعيل / علي) -->
+    <!-- ===================================================================== -->
+    <div id="pinGateModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/95 backdrop-blur-md p-4 no-print">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-6">
+            <div class="text-center space-y-2">
+                <div class="w-16 h-16 mx-auto rounded-2xl bg-blue-600/10 border border-blue-600/20 flex items-center justify-center text-blue-700">
+                    <i data-lucide="shield-lock" class="w-9 h-9"></i>
+                </div>
+                <span class="inline-block text-[11px] font-extrabold px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                    بوابة الممثلين الآمنة • نظام الحضور الإلكتروني
+                </span>
+                <h1 class="text-2xl font-black text-slate-900">تسجيل دخول الممثل</h1>
+                <p class="text-xs sm:text-sm text-slate-500 leading-relaxed">
+                    اختر الممثل وأدخل الرمز السري للوصول إلى لوحة الحضور والتقارير.
+                </p>
+            </div>
+
+            <!-- اختيار الممثل: اسماعيل أو علي -->
+            <div>
+                <label class="block text-xs font-extrabold text-slate-700 mb-2">من هو الممثل النشط الآن؟</label>
+                <div class="grid grid-cols-2 gap-3" id="repSelectorGroup">
+                    <button
+                        type="button"
+                        data-rep="اسماعيل"
+                        onclick="selectRepGate('اسماعيل')"
+                        class="rep-choice-btn py-3 px-4 rounded-2xl border-2 border-blue-600 bg-blue-600 text-white font-black text-sm flex items-center justify-center gap-2 shadow-md transition"
+                    >
+                        <i data-lucide="user-check" class="w-4 h-4"></i>
+                        <span>اسماعيل</span>
+                    </button>
+                    <button
+                        type="button"
+                        data-rep="علي"
+                        onclick="selectRepGate('علي')"
+                        class="rep-choice-btn py-3 px-4 rounded-2xl border-2 border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 font-black text-sm flex items-center justify-center gap-2 transition"
+                    >
+                        <i data-lucide="user-check" class="w-4 h-4"></i>
+                        <span>علي</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- إدخال رمز PIN بدون أي تلميح -->
+            <div>
+                <label for="gatePinInput" class="block text-xs font-extrabold text-slate-700 mb-1.5">الرمز السري</label>
+                <input
+                    type="password"
+                    id="gatePinInput"
+                    inputmode="numeric"
+                    maxlength="10"
+                    placeholder="••••"
+                    onkeydown="if (event.key === 'Enter') verifyGatePin()"
+                    class="w-full text-center tracking-[0.4em] rounded-2xl border-2 border-slate-300 bg-slate-50 px-4 py-3.5 text-lg font-black text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none transition"
+                >
+                <p id="gateErrorMsg" class="hidden mt-2 text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 text-center">
+                    الرمز السري غير صحيح! حاول مرة أخرى.
+                </p>
+            </div>
+
+            <button
+                type="button"
+                onclick="verifyGatePin()"
+                class="w-full py-4 px-6 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-black text-sm shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 transition"
+            >
+                <i data-lucide="log-in" class="w-5 h-5"></i>
+                <span>دخول إلى النظام</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 2. نافذة التحقق من PIN للعمليات الحساسة (فتح القفل / حذف سجل / تغيير PIN) -->
+    <!-- ===================================================================== -->
+    <div id="actionPinModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 no-print">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5 text-amber-600">
+                    <div class="p-2 bg-amber-50 rounded-xl border border-amber-200">
+                        <i data-lucide="key-round" class="w-5 h-5"></i>
+                    </div>
+                    <h3 id="actionPinTitle" class="text-base font-black text-slate-900">تأكيد الرمز السري</h3>
+                </div>
+                <button type="button" onclick="closeActionPinModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <p id="actionPinDesc" class="text-xs text-slate-600 leading-relaxed">
+                أدخل الرمز السري للممثلين للمتابعة.
+            </p>
+
+            <input
+                type="password"
+                id="actionPinInput"
+                inputmode="numeric"
+                maxlength="10"
+                placeholder="الرمز السري (PIN)"
+                onkeydown="if (event.key === 'Enter') submitActionPin()"
+                class="w-full text-center tracking-[0.3em] rounded-2xl border-2 border-slate-300 bg-slate-50 px-4 py-3 text-base font-black text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+            >
+
+            <p id="actionPinError" class="hidden text-xs font-bold text-rose-600 text-center">
+                الرمز السري غير صحيح!
+            </p>
+
+            <div class="flex gap-2.5 pt-1">
+                <button type="button" onclick="closeActionPinModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold transition">
+                    إلغاء
+                </button>
+                <button type="button" onclick="submitActionPin()" class="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition">
+                    تأكيد
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 3. نافذة تغيير الرمز السري (PIN) والنسخ الاحتياطي JSON -->
+    <!-- ===================================================================== -->
+    <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 no-print">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-5 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="settings" class="w-5 h-5 text-blue-600"></i>
+                    <h3 class="text-base font-black text-slate-900">إعدادات الأمان والمزامنة</h3>
+                </div>
+                <button type="button" onclick="closeSettingsModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- تبديل سريع بين اسماعيل وعلي -->
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5">
+                <label class="block text-xs font-extrabold text-slate-800">الممثل النشط حالياً</label>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" id="switchRep1Btn" onclick="switchActiveRep('اسماعيل')" class="py-2 px-3 rounded-xl text-xs font-extrabold border transition">
+                        اسماعيل
+                    </button>
+                    <button type="button" id="switchRep2Btn" onclick="switchActiveRep('علي')" class="py-2 px-3 rounded-xl text-xs font-extrabold border transition">
+                        علي
+                    </button>
+                </div>
+            </div>
+
+            <!-- تخصيص رمز PIN -->
+            <div class="bg-blue-50/60 border border-blue-100 rounded-2xl p-4 space-y-3">
+                <label for="newPinField" class="block text-xs font-extrabold text-slate-800">تخصيص الرمز السري الجديد</label>
+                <input
+                    type="password"
+                    id="newPinField"
+                    inputmode="numeric"
+                    maxlength="10"
+                    placeholder="أدخل رمزاً جديداً (4 أرقام أو أكثر)"
+                    class="w-full text-center tracking-[0.25em] rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-black focus:border-blue-600 focus:outline-none"
+                >
+                <button type="button" onclick="updateCustomPin()" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition">
+                    حفظ الرمز السري الجديد
+                </button>
+            </div>
+
+            <!-- تصدير واستيراد نسخة احتياطية JSON لمزامنة اسماعيل وعلي -->
+            <div class="bg-emerald-50/60 border border-emerald-200/80 rounded-2xl p-4 space-y-3">
+                <div>
+                    <h4 class="text-xs font-extrabold text-emerald-950">مزامنة الأجهزة عبر ملف JSON</h4>
+                    <p class="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
+                        إذا كنت تستخدم أنت (اسماعيل) وزميلك (علي) هاتفين منفصلين، صدّر ملف JSON وأرسله له ليستورده ويدمج السجلات تلقائياً.
+                    </p>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button type="button" onclick="exportJsonBackup()" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 transition">
+                        <i data-lucide="file-down" class="w-4 h-4"></i>
+                        <span>تصدير JSON</span>
+                    </button>
+                    <label class="py-2.5 px-3 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer transition">
+                        <i data-lucide="file-up" class="w-4 h-4 text-emerald-600"></i>
+                        <span>استيراد JSON</span>
+                        <input type="file" id="importJsonInput" accept=".json,application/json" onchange="handleImportJsonFile(event)" class="hidden">
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 4. نافذة تأكيد مخصصة (بديل آمن عن confirm) -->
+    <!-- ===================================================================== -->
+    <div id="customConfirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4 no-print">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div class="flex items-center gap-3 text-rose-600">
+                <div class="p-2.5 bg-rose-50 rounded-2xl border border-rose-100">
+                    <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                </div>
+                <h3 id="confirmModalTitle" class="text-base font-black text-slate-900">تأكيد الإجراء</h3>
+            </div>
+            <p id="confirmModalDesc" class="text-xs sm:text-sm text-slate-600 leading-relaxed"></p>
+            <div class="flex items-center justify-end gap-2.5 pt-2">
+                <button type="button" id="confirmCancelAction" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold transition">
+                    إلغاء
+                </button>
+                <button type="button" id="confirmProceedAction" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold transition">
+                    تأكيد المتابعة
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- شريط الإشعارات العائم (Toast) -->
+    <div id="toastBanner" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden transition-all duration-300 transform -translate-y-2 opacity-0 no-print">
+        <div id="toastBox" class="flex items-center gap-2.5 px-5 py-3 rounded-2xl shadow-2xl text-xs sm:text-sm font-extrabold text-white bg-emerald-600">
+            <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
+            <span id="toastText">تمت العملية بنجاح</span>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- الترويسة العلوية (Header) -->
+    <!-- ===================================================================== -->
+    <header class="bg-gradient-to-l from-slate-950 via-blue-950 to-slate-900 text-white shadow-lg no-print">
+        <div class="max-w-4xl mx-auto px-4 py-4 sm:py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5">
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-2xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center shrink-0">
+                    <i data-lucide="pen-tool" class="w-6 h-6 text-emerald-400"></i>
+                </div>
+                <div>
+                    <div class="flex flex-wrap items-center gap-2 mb-1">
+                        <span id="activeRepBadge" class="inline-flex items-center gap-1.5 text-xs font-black px-3 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                            <i data-lucide="badge-check" class="w-3.5 h-3.5"></i>
+                            <span>الممثل: اسماعيل</span>
+                        </span>
+                        <span id="kioskStatusBadge" class="hidden inline-flex items-center gap-1 text-[11px] font-black px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950">
+                            <i data-lucide="lock" class="w-3 h-3"></i>
+                            <span>وضع تمرير الهاتف مقفل</span>
+                        </span>
+                    </div>
+                    <h1 class="text-base sm:text-xl font-black leading-tight">
+                        سجل الحضور والتواقيع الإلكترونية
+                    </h1>
+                </div>
+            </div>
+
+            <!-- أزرار التحكم (وضع تمرير الهاتف / الإعدادات / قفل الجلسة) -->
+            <div class="flex flex-wrap items-center gap-2 self-start sm:self-center">
+                <button
+                    type="button"
+                    id="lockPassPhoneBtn"
+                    onclick="handleLockPassToggle()"
+                    class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition"
+                >
+                    <i id="lockPassIcon" data-lucide="lock" class="w-4 h-4"></i>
+                    <span id="lockPassText">قفل وتمرير الهاتف للطلاب</span>
+                </button>
+
+                <button
+                    type="button"
+                    id="openSettingsBtn"
+                    onclick="openSettingsModal()"
+                    title="الإعدادات ونسخ JSON"
+                    class="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-slate-100 transition"
+                >
+                    <i data-lucide="settings" class="w-4 h-4"></i>
+                </button>
+
+                <button
+                    type="button"
+                    id="lockGateBtn"
+                    onclick="lockToPinGate()"
+                    title="قفل الدخول والعودة لبوابة PIN"
+                    class="p-2.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/25 text-rose-200 transition"
+                >
+                    <i data-lucide="shield-off" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- المحتوى الرئيسي للتطبيق -->
+    <!-- ===================================================================== -->
+    <main id="mainWorkspace" class="hidden max-w-4xl mx-auto px-4 mt-6 space-y-6">
+
+        <!-- شريط معلومات الجلسة المقفلة للطلاب (يظهر فقط أثناء وضع تمرير الهاتف) -->
+        <div id="studentPassBanner" class="hidden bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 no-print">
+            <div class="flex items-center gap-2.5 text-amber-950">
+                <i data-lucide="smartphone" class="w-5 h-5 text-amber-700 shrink-0"></i>
+                <div class="text-xs sm:text-sm font-bold">
+                    <span>محاضرة: <strong id="passSubjectLabel">-</strong></span>
+                    <span class="mx-2 text-amber-400">|</span>
+                    <span>فتح الجلسة: <strong id="passOpenedByLabel">-</strong></span>
+                </div>
+            </div>
+            <span class="text-[11px] font-extrabold text-amber-800 bg-amber-200/70 px-3 py-1 rounded-full self-start sm:self-auto">
+                اكتب اسمك الثلاثي ووقّع بإصبعك ثم اضغط تسجيل
+            </span>
+        </div>
+
+        <!-- ----------------------------------------------------------------- -->
+        <!-- أ. إعدادات المحاضرة (مخفية تلقائياً في وضع تمرير الهاتف للطلاب) -->
+        <!-- ----------------------------------------------------------------- -->
+        <section id="lectureSetupSection" class="bg-white rounded-3xl shadow-sm border border-slate-200/90 p-5 sm:p-6 no-print">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="book-open" class="w-5 h-5 text-blue-600"></i>
+                    <h2 class="text-base font-black text-slate-900">إعدادات المحاضرة الحالية</h2>
+                </div>
+                <div class="flex items-center gap-2 text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1.5 rounded-xl">
+                    <span>الممثل المسؤول:</span>
+                    <span id="setupRepName" class="text-blue-700 font-black">اسماعيل</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label for="subjectNameInput" class="block text-xs font-extrabold text-slate-700 mb-1.5">
+                        اسم المادة الدراسية <span class="text-rose-500">*</span>
+                    </label>
+                    <input
+                        type="text"
+                        id="subjectNameInput"
+                        oninput="saveLectureConfig()"
+                        placeholder="مثال: المنطق المحدد أو الحاسوب 1 أو الفيزياء..."
+                        class="w-full rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm font-bold text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none transition"
+                    >
+                </div>
+
+                <div>
+                    <label for="lectureDateTimeInput" class="block text-xs font-extrabold text-slate-700 mb-1.5">
+                        التاريخ والوقت
+                    </label>
+                    <input
+                        type="datetime-local"
+                        id="lectureDateTimeInput"
+                        onchange="saveLectureConfig()"
+                        class="w-full rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm font-bold text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none transition"
+                    >
+                </div>
+            </div>
+
+            <!-- سجل آخر من فتح وضع تمرير الهاتف للطلاب -->
+            <div id="sessionLockAuditBox" class="mt-4 pt-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                <span id="lastLockAuditText">لم يتم تفعيل وضع تمرير الهاتف في هذه الجلسة بعد.</span>
+                <span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">
+                    يُسجَّل اسم الممثل تلقائياً عند فتح القفل
+                </span>
+            </div>
+        </section>
+
+        <!-- ----------------------------------------------------------------- -->
+        <!-- ب. واجهة تسجيل حضور الطالب والتوقيع الرقمي (Student Sign-In View) -->
+        <!-- ----------------------------------------------------------------- -->
+        <section id="studentSignInSection" class="bg-white rounded-3xl shadow-md border-2 border-blue-100 overflow-hidden no-print">
+            <div class="bg-gradient-to-l from-blue-600 to-blue-700 text-white px-5 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-300 animate-ping"></span>
+                    <h2 class="text-base sm:text-lg font-black">تسجيل حضور الطالب والتوقيع</h2>
+                </div>
+                <span id="headerRegisteredCount" class="text-xs font-black bg-white/20 px-3 py-1 rounded-full">
+                    الحضور: 0
+                </span>
+            </div>
+
+            <div class="p-5 sm:p-6 space-y-5">
+                <!-- الاسم الثلاثي للطالب -->
+                <div>
+                    <label for="studentFullNameInput" class="block text-sm font-extrabold text-slate-800 mb-1.5">
+                        الاسم الكامل للطالب <span class="text-rose-500">*</span>
+                    </label>
+                    <input
+                        type="text"
+                        id="studentFullNameInput"
+                        autocomplete="off"
+                        placeholder="اكتب اسمك الثلاثي أو الرباعي بوضوح..."
+                        onkeydown="if (event.key === 'Enter') { event.preventDefault(); document.getElementById('submitStudentBtn').focus(); }"
+                        class="w-full rounded-2xl border-2 border-slate-200 bg-slate-50 px-4 py-3.5 text-base font-bold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none transition"
+                    >
+                </div>
+
+                <!-- مربع التوقيع بالإصبع مع أزرار تراجع ومسح -->
+                <div>
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <label class="text-sm font-extrabold text-slate-800 flex items-center gap-1.5">
+                            <i data-lucide="signature" class="w-4 h-4 text-blue-600"></i>
+                            <span>التوقيع بالإصبع <span class="text-rose-500">*</span></span>
+                        </label>
+                        <div class="flex items-center gap-2">
+                            <button
+                                type="button"
+                                id="undoStrokeBtn"
+                                onclick="undoLastStroke()"
+                                class="flex items-center gap-1 text-xs font-extrabold text-slate-700 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-xl transition"
+                            >
+                                <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+                                <span>تراجع</span>
+                            </button>
+                            <button
+                                type="button"
+                                id="clearCanvasBtn"
+                                onclick="clearSignaturePad()"
+                                class="flex items-center gap-1 text-xs font-extrabold text-rose-600 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 rounded-xl transition"
+                            >
+                                <i data-lucide="eraser" class="w-3.5 h-3.5"></i>
+                                <span>مسح</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="relative rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/90 overflow-hidden">
+                        <canvas id="signatureCanvas" class="w-full h-48 sm:h-56 block"></canvas>
+                        <div id="canvasHintOverlay" class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-slate-400 select-none">
+                            <i data-lucide="fingerprint" class="w-9 h-9 mb-1.5 opacity-45"></i>
+                            <span class="text-xs sm:text-sm font-bold">وقّع هنا بإصبعك أو بقلم اللمس</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- زر تسجيل الحضور -->
+                <button
+                    type="button"
+                    id="submitStudentBtn"
+                    onclick="recordStudentAttendance()"
+                    class="w-full py-4 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-black text-base shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2.5 transition"
+                >
+                    <i data-lucide="check-circle" class="w-5 h-5"></i>
+                    <span>تأكيد وتسجيل الحضور</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- ----------------------------------------------------------------- -->
+        <!-- ج. عرض الإدارة والتقارير (مخفي تلقائياً في وضع تمرير الهاتف) -->
+        <!-- ----------------------------------------------------------------- -->
+        <section id="adminReportSection" class="bg-white rounded-3xl shadow-sm border border-slate-200/90 p-5 sm:p-6 print-sheet">
+
+            <!-- ترويسة التقرير الرسمي عند الطباعة / PDF -->
+            <div class="hidden print-only border-b-2 border-slate-900 pb-4 mb-5">
+                <div class="flex items-start justify-between gap-4">
+                    <div>
+                        <h1 class="text-lg font-black">كشف الحضور والتواقيع الإلكترونية المعتمد</h1>
+                        <p class="text-xs font-bold text-slate-700 mt-0.5">نظام متابعة الحضور الجامعي</p>
+                    </div>
+                    <div class="text-left text-xs font-bold space-y-1">
+                        <div id="printSubjectLine">المادة: -</div>
+                        <div id="printDateTimeLine">التاريخ والوقت: -</div>
+                        <div id="printRepLine">الممثل المسجِّل: -</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- شريط أدوات التقرير والتصدير -->
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100 no-print">
+                <div>
+                    <h2 class="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
+                        <i data-lucide="clipboard-check" class="w-5 h-5 text-blue-600"></i>
+                        <span>جدول الحضور والتقارير</span>
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">
+                        إجمالي الحاضرين المسجلين: <strong id="reportCountInline" class="text-slate-800">0</strong> طالب
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        onclick="copyTelegramReport()"
+                        class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-extrabold transition"
+                    >
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                        <span>نسخ تقرير تليغرام</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onclick="triggerPrintPdfSheet()"
+                        class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold shadow-sm transition"
+                    >
+                        <i data-lucide="printer" class="w-4 h-4"></i>
+                        <span>طباعة / حفظ PDF</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onclick="confirmClearLectureRecords()"
+                        class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold transition"
+                    >
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                        <span>تصفير المحاضرة</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- جدول الحضور والتواقيع -->
+            <div class="overflow-x-auto rounded-2xl border border-slate-200 mt-4">
+                <table class="w-full text-right border-collapse">
+                    <thead>
+                        <tr class="bg-slate-100 text-slate-800 text-xs font-black border-b border-slate-200">
+                            <th class="py-3 px-3 w-12 text-center">#</th>
+                            <th class="py-3 px-3">اسم الطالب</th>
+                            <th class="py-3 px-3 w-28 text-center">الوقت</th>
+                            <th class="py-3 px-3 w-36 text-center">التوقيع</th>
+                            <th class="py-3 px-3 w-28 text-center">الممثل</th>
+                            <th class="py-3 px-3 w-16 text-center no-print">حذف</th>
+                        </tr>
+                    </thead>
+                    <tbody id="attendanceRecordsTbody" class="divide-y divide-slate-200 text-sm">
+                        <!-- يُملأ ديناميكياً -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- تذييل التقرير عند الطباعة -->
+            <div class="hidden print-only mt-8 pt-4 border-t border-slate-400 flex justify-between text-xs font-bold">
+                <div>إجمالي الحضور: <span id="printTotalCount">0</span></div>
+                <div>توقيع الممثل (اسماعيل / علي): .........................</div>
+                <div>توقيع التدريسي: .........................</div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- منطق التطبيق الكامل (State, Storage, BroadcastChannel, Canvas, PIN) -->
+    <!-- ===================================================================== -->
+    <script>
+        // مفاتيح التخزين في localStorage وقناة المزامنة الفورية
+        const STORAGE_KEY = 'ismail_ali_attendance_app_v1';
+        const CHANNEL_NAME = 'ismail_ali_attendance_sync_channel_v1';
+
+        const DEFAULT_PIN = '0110';
+
+        // الحالة الافتراضية للتطبيق
+        function createInitialState() {
+            const nowLocal = new Date();
+            const offsetMs = nowLocal.getTimezoneOffset() * 60000;
+            const localIso = new Date(nowLocal.getTime() - offsetMs).toISOString().slice(0, 16);
+
+            return {
+                pin: DEFAULT_PIN,
+                activeRep: 'اسماعيل',
+                isAuthenticated: false,
+                isStudentLockMode: false,
+                lastLockInfo: null, // { rep: 'اسماعيل' | 'علي', timestamp: string }
+                lecture: {
+                    subject: '',
+                    dateTime: localIso
+                },
+                records: [] // { id, name, timestamp, signatureDataUrl, representative, createdAt }
+            };
+        }
+
+        let appState = createInitialState();
+        let broadcastChannel = null;
+        let pendingPinAction = null; // دالة تُنفّذ بعد التحقق الصحيح من PIN
+
+        // تحميل الحالة من localStorage مع معالجة الأخطاء بأمان
+        function loadStateFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) {
+                    appState = createInitialState();
+                    return;
+                }
+                const parsed = JSON.parse(raw);
+                const base = createInitialState();
+                appState = {
+                    ...base,
+                    ...parsed,
+                    lecture: {
+                        ...base.lecture,
+                        ...(parsed.lecture || {})
+                    },
+                    records: Array.isArray(parsed.records) ? parsed.records : []
+                };
+                // ضمان أن اسم الممثل دائماً ضمن الخيارين المعتمدين
+                if (appState.activeRep !== 'اسماعيل' && appState.activeRep !== 'علي') {
+                    appState.activeRep = 'اسماعيل';
+                }
+                if (!appState.pin) {
+                    appState.pin = DEFAULT_PIN;
+                }
+            } catch (err) {
+                console.error('خطأ في قراءة البيانات المخزنة:', err);
+                appState = createInitialState();
+            }
+        }
+
+        // حفظ الحالة في localStorage وإشعار التبويبات/النوافذ الأخرى
+        function persistState(shouldBroadcast = true) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                if (shouldBroadcast && broadcastChannel) {
+                    broadcastChannel.postMessage({
+                        type: 'STATE_UPDATED',
+                        state: appState
+                    });
+                }
+            } catch (err) {
+                console.error('خطأ في حفظ البيانات:', err);
+                showToast('تعذر الحفظ في الذاكرة المحلية، قد تكون المساحة ممتلئة', 'error');
+            }
+        }
+
+        // إعداد BroadcastChannel ومستمع storage لمزامنة التبويبات والصفحات المفتوحة
+        function setupCrossTabSync() {
+            try {
+                if ('BroadcastChannel' in window) {
+                    broadcastChannel = new BroadcastChannel(CHANNEL_NAME);
+                    broadcastChannel.onmessage = (event) => {
+                        if (event.data && event.data.type === 'STATE_UPDATED' && event.data.state) {
+                            const incoming = event.data.state;
+                            // الحفاظ على حالة المصادقة المحلية للتبويب الحالي ما لم يُقفل
+                            const localAuth = appState.isAuthenticated;
+                            appState = {
+                                ...incoming,
+                                isAuthenticated: localAuth
+                            };
+                            syncFullUI(true);
+                        }
+                    };
+                }
+            } catch (err) {
+                console.warn('BroadcastChannel غير مدعوم في هذا المتصفح:', err);
+            }
+
+            window.addEventListener('storage', (event) => {
+                if (event.key === STORAGE_KEY && event.newValue) {
+                    try {
+                        const incoming = JSON.parse(event.newValue);
+                        const localAuth = appState.isAuthenticated;
+                        appState = {
+                            ...incoming,
+                            isAuthenticated: localAuth
+                        };
+                        syncFullUI(true);
+                    } catch (e) {
+                        console.error('فشل مزامنة التخزين:', e);
+                    }
+                }
+            });
+        }
+
+        // =====================================================================
+        // منطق بوابة PIN واختيار الممثل (اسماعيل / علي)
+        // =====================================================================
+        function selectRepGate(repName) {
+            appState.activeRep = repName;
+            document.querySelectorAll('.rep-choice-btn').forEach((btn) => {
+                const isSelected = btn.getAttribute('data-rep') === repName;
+                if (isSelected) {
+                    btn.className = 'rep-choice-btn py-3 px-4 rounded-2xl border-2 border-blue-600 bg-blue-600 text-white font-black text-sm flex items-center justify-center gap-2 shadow-md transition';
+                } else {
+                    btn.className = 'rep-choice-btn py-3 px-4 rounded-2xl border-2 border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 font-black text-sm flex items-center justify-center gap-2 transition';
+                }
+            });
+        }
+
+        function verifyGatePin() {
+            const input = document.getElementById('gatePinInput');
+            const errEl = document.getElementById('gateErrorMsg');
+            const entered = input.value.trim();
+
+            if (entered !== String(appState.pin)) {
+                errEl.classList.remove('hidden');
+                input.value = '';
+                input.focus();
+                return;
+            }
+
+            errEl.classList.add('hidden');
+            input.value = '';
+            appState.isAuthenticated = true;
+            persistState(true);
+            syncFullUI(true);
+            showToast(`تم تسجيل الدخول بنجاح باسم ${appState.activeRep}`);
+        }
+
+        function lockToPinGate() {
+            appState.isAuthenticated = false;
+            persistState(true);
+            syncFullUI(false);
+            document.getElementById('gatePinInput').value = '';
+            document.getElementById('gateErrorMsg').classList.add('hidden');
+            showToast('تم قفل البوابة والعودة لشاشة PIN', 'warning');
+        }
+
+        // =====================================================================
+        // نافذة التحقق من PIN للعمليات الحساسة (فتح القفل / حذف سجل)
+        // =====================================================================
+        function requestPinVerification(title, description, onSuccessCallback) {
+            pendingPinAction = onSuccessCallback;
+            document.getElementById('actionPinTitle').textContent = title;
+            document.getElementById('actionPinDesc').textContent = description;
+            const input = document.getElementById('actionPinInput');
+            input.value = '';
+            document.getElementById('actionPinError').classList.add('hidden');
+
+            const modal = document.getElementById('actionPinModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => input.focus(), 50);
+        }
+
+        function closeActionPinModal() {
+            pendingPinAction = null;
+            const modal = document.getElementById('actionPinModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function submitActionPin() {
+            const input = document.getElementById('actionPinInput');
+            const errEl = document.getElementById('actionPinError');
+            if (input.value.trim() !== String(appState.pin)) {
+                errEl.classList.remove('hidden');
+                input.value = '';
+                input.focus();
+                return;
+            }
+
+            const callback = pendingPinAction;
+            closeActionPinModal();
+            if (typeof callback === 'function') {
+                callback();
+            }
+        }
+
+        // =====================================================================
+        // وضع "قفل وتمرير الهاتف للطلاب" (Lock & Pass Phone to Students)
+        // =====================================================================
+        function handleLockPassToggle() {
+            if (!appState.isStudentLockMode) {
+                // تفعيل وضع تمرير الهاتف للطلاب وتسجيل اسم الممثل الذي فتح الجلسة
+                appState.isStudentLockMode = true;
+                appState.lastLockInfo = {
+                    rep: appState.activeRep,
+                    timestamp: new Date().toLocaleString('ar-IQ', {
+                        dateStyle: 'short',
+                        timeStyle: 'short'
+                    })
+                };
+                persistState(true);
+                syncFullUI(true);
+                showToast(`تم قفل الهاتف للطلاب بواسطة (${appState.activeRep})`);
+            } else {
+                // يتطلب رمز PIN للخروج من وضع تمرير الهاتف والعودة لوضع الإدارة
+                requestPinVerification(
+                    'فتح قفل وضع الطلاب',
+                    'أدخل الرمز السري (PIN) لإظهار إعدادات المحاضرة وجدول الحضور والتقارير.',
+                    () => {
+                        appState.isStudentLockMode = false;
+                        persistState(true);
+                        syncFullUI(true);
+                        showToast('تم فتح القفل والعودة إلى عرض الإدارة');
+                    }
+                );
+            }
+        }
+
+        // =====================================================================
+        // إعدادات المحاضرة وتبديل الممثل ونسخ JSON الاحتياطي
+        // =====================================================================
+        function saveLectureConfig() {
+            appState.lecture.subject = document.getElementById('subjectNameInput').value;
+            appState.lecture.dateTime = document.getElementById('lectureDateTimeInput').value;
+            persistState(true);
+            updatePrintHeaders();
+        }
+
+        function openSettingsModal() {
+            if (appState.isStudentLockMode) return;
+            document.getElementById('newPinField').value = '';
+            refreshRepSwitchButtons();
+            const modal = document.getElementById('settingsModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeSettingsModal() {
+            const modal = document.getElementById('settingsModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function switchActiveRep(repName) {
+            appState.activeRep = repName;
+            persistState(true);
+            refreshRepSwitchButtons();
+            syncFullUI(true);
+            showToast(`تم التبديل إلى ${repName}`);
+        }
+
+        function refreshRepSwitchButtons() {
+            const btn1 = document.getElementById('switchRep1Btn');
+            const btn2 = document.getElementById('switchRep2Btn');
+
+            if (appState.activeRep === 'اسماعيل') {
+                btn1.className = 'py-2 px-3 rounded-xl text-xs font-extrabold border-2 border-blue-600 bg-blue-600 text-white transition';
+                btn2.className = 'py-2 px-3 rounded-xl text-xs font-extrabold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition';
+            } else {
+                btn2.className = 'py-2 px-3 rounded-xl text-xs font-extrabold border-2 border-blue-600 bg-blue-600 text-white transition';
+                btn1.className = 'py-2 px-3 rounded-xl text-xs font-extrabold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition';
+            }
+        }
+
+        function updateCustomPin() {
+            const newPin = document.getElementById('newPinField').value.trim();
+            if (newPin.length < 4) {
+                showToast('الرجاء إدخال رمز PIN مكون من 4 أرقام أو أكثر', 'error');
+                return;
+            }
+            appState.pin = newPin;
+            persistState(true);
+            closeSettingsModal();
+            showToast('تم تحديث الرمز السري (PIN) بنجاح');
+        }
+
+        // تصدير نسخة احتياطية JSON لمشاركة السجلات بين اسماعيل وعلي
+        function exportJsonBackup() {
+            try {
+                const payload = {
+                    exportedAt: new Date().toISOString(),
+                    exportedBy: appState.activeRep,
+                    lecture: appState.lecture,
+                    lastLockInfo: appState.lastLockInfo,
+                    records: appState.records
+                };
+                const jsonStr = JSON.stringify(payload, null, 2);
+                const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                const safeSubject = (appState.lecture.subject || 'حضور').replace(/[^\u0600-\u06FFa-zA-Z0-9_-]/g, '_');
+                link.href = url;
+                link.setAttribute('download', `حضور_${safeSubject}_${Date.now()}.json`);
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+                showToast('تم تصدير ملف JSON الاحتياطي بنجاح');
+            } catch (err) {
+                console.error('فشل تصدير JSON:', err);
+                showToast('حدث خطأ أثناء تصدير ملف JSON', 'error');
+            }
+        }
+
+        // استيراد ودمج ملف JSON من جهاز الممثل الآخر
+        function handleImportJsonFile(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    const importedRecords = Array.isArray(data.records)
+                        ? data.records
+                        : (Array.isArray(data) ? data : null);
+
+                    if (!importedRecords) {
+                        showToast('صيغة ملف JSON غير صالحة لسجل الحضور', 'error');
+                        return;
+                    }
+
+                    // دمج السجلات ومنع تكرار الاسم في نفس المحاضرة أو تكرار المعرف
+                    const existingIds = new Set(appState.records.map((r) => r.id));
+                    const existingNames = new Set(appState.records.map((r) => normalizeName(r.name)));
+                    let addedCount = 0;
+
+                    importedRecords.forEach((rec) => {
+                        if (!rec || !rec.name) return;
+                        const norm = normalizeName(rec.name);
+                        if (existingIds.has(rec.id) || existingNames.has(norm)) return;
+
+                        appState.records.push({
+                            id: rec.id || `rec_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                            name: String(rec.name).trim().replace(/\s+/g, ' '),
+                            timestamp: rec.timestamp || new Date().toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' }),
+                            signatureDataUrl: rec.signatureDataUrl || '',
+                            representative: rec.representative || data.exportedBy || appState.activeRep,
+                            createdAt: rec.createdAt || Date.now()
+                        });
+                        existingNames.add(norm);
+                        addedCount++;
+                    });
+
+                    if (data.lecture && data.lecture.subject && !appState.lecture.subject) {
+                        appState.lecture.subject = data.lecture.subject;
+                    }
+
+                    appState.records.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                    persistState(true);
+                    syncFullUI(true);
+                    closeSettingsModal();
+                    showToast(`تم استيراد ودمج ${addedCount} سجل حضور بنجاح`);
+                } catch (err) {
+                    console.error('خطأ قراءة JSON:', err);
+                    showToast('تعذر قراءة ملف JSON، تأكد من سلامة الملف', 'error');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file, 'utf-8');
+        }
+
+        // =====================================================================
+        // تسجيل حضور الطالب ومنع التكرار + لوحة التوقيع (Canvas)
+        // =====================================================================
+        const canvas = document.getElementById('signatureCanvas');
+        const ctx = canvas.getContext('2d');
+        const canvasHintOverlay = document.getElementById('canvasHintOverlay');
+
+        let strokes = []; // مصفوفة من المسارات، كل مسار مصفوفة نقاط [{x, y}]
+        let currentStroke = null;
+        let isPointerDrawing = false;
+
+        function resizeSignatureCanvas(preserveStrokes = true) {
+            const rect = canvas.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) return;
+
+            const dpr = Math.max(window.devicePixelRatio || 1, 1);
+            const prevWidth = canvas.width / dpr || rect.width;
+            const prevHeight = canvas.height / dpr || rect.height;
+
+            canvas.width = Math.round(rect.width * dpr);
+            canvas.height = Math.round(rect.height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            if (preserveStrokes && strokes.length > 0 && prevWidth > 0 && prevHeight > 0) {
+                const scaleX = rect.width / prevWidth;
+                const scaleY = rect.height / prevHeight;
+                strokes = strokes.map((stroke) =>
+                    stroke.map((pt) => ({
+                        x: pt.x * scaleX,
+                        y: pt.y * scaleY
+                    }))
+                );
+            }
+
+            redrawAllStrokes();
+        }
+
+        function redrawAllStrokes() {
+            const rect = canvas.getBoundingClientRect();
+            ctx.clearRect(0, 0, rect.width, rect.height);
+
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = 2.8;
+            ctx.strokeStyle = '#0f172a';
+            ctx.fillStyle = '#0f172a';
+
+            let totalPoints = 0;
+            strokes.forEach((stroke) => {
+                if (!stroke || stroke.length === 0) return;
+                totalPoints += stroke.length;
+
+                if (stroke.length === 1) {
+                    ctx.beginPath();
+                    ctx.arc(stroke[0].x, stroke[0].y, 1.5, 0, Math.PI * 2);
+                    ctx.fill();
+                    return;
+                }
+
+                ctx.beginPath();
+                ctx.moveTo(stroke[0].x, stroke[0].y);
+                for (let i = 1; i < stroke.length; i++) {
+                    ctx.lineTo(stroke[i].x, stroke[i].y);
+                }
+                ctx.stroke();
+            });
+
+            if (totalPoints > 0) {
+                canvasHintOverlay.classList.add('hidden');
+            } else {
+                canvasHintOverlay.classList.remove('hidden');
+            }
+        }
+
+        function getCanvasPoint(e) {
+            const rect = canvas.getBoundingClientRect();
+            if (e.touches && e.touches.length > 0) {
+                return {
+                    x: e.touches[0].clientX - rect.left,
+                    y: e.touches[0].clientY - rect.top
+                };
+            }
+            return {
+                x: e.clientX - rect.left,
+                y: e.clientY - rect.top
+            };
+        }
+
+        function onStrokeStart(e) {
+            if (e.cancelable) e.preventDefault();
+            isPointerDrawing = true;
+            const pt = getCanvasPoint(e);
+            currentStroke = [pt];
+            strokes.push(currentStroke);
+            redrawAllStrokes();
+        }
+
+        function onStrokeMove(e) {
+            if (!isPointerDrawing || !currentStroke) return;
+            if (e.cancelable) e.preventDefault();
+            const pt = getCanvasPoint(e);
+            currentStroke.push(pt);
+            redrawAllStrokes();
+        }
+
+        function onStrokeEnd() {
+            if (!isPointerDrawing) return;
+            isPointerDrawing = false;
+            currentStroke = null;
+        }
+
+        canvas.addEventListener('mousedown', onStrokeStart);
+        canvas.addEventListener('mousemove', onStrokeMove);
+        window.addEventListener('mouseup', onStrokeEnd);
+
+        canvas.addEventListener('touchstart', onStrokeStart, { passive: false });
+        canvas.addEventListener('touchmove', onStrokeMove, { passive: false });
+        canvas.addEventListener('touchend', onStrokeEnd);
+
+        function undoLastStroke() {
+            if (strokes.length === 0) {
+                showToast('لا توجد خطوات توقيع للتراجع عنها', 'warning');
+                return;
+            }
+            strokes.pop();
+            redrawAllStrokes();
+        }
+
+        function clearSignaturePad() {
+            strokes = [];
+            currentStroke = null;
+            isPointerDrawing = false;
+            redrawAllStrokes();
+        }
+
+        function hasValidSignature() {
+            return strokes.some((s) => Array.isArray(s) && s.length > 0);
+        }
+
+        function normalizeName(str) {
+            return String(str || '')
+                .trim()
+                .replace(/\s+/g, ' ')
+                .replace(/[إأآا]/g, 'ا')
+                .replace(/ى/g, 'ي')
+                .toLowerCase();
+        }
+
+        function recordStudentAttendance() {
+            const nameInput = document.getElementById('studentFullNameInput');
+            const cleanName = nameInput.value.trim().replace(/\s+/g, ' ');
+
+            if (!cleanName || cleanName.length < 3) {
+                showToast('يرجى كتابة الاسم الكامل للطالب (3 أحرف على الأقل)', 'error');
+                nameInput.focus();
+                return;
+            }
+
+            if (!hasValidSignature()) {
+                showToast('يرجى رسم التوقيع بالإصبع داخل المربع أولاً', 'error');
+                return;
+            }
+
+            const normalizedTarget = normalizeName(cleanName);
+            const duplicateExists = appState.records.some(
+                (rec) => normalizeName(rec.name) === normalizedTarget
+            );
+
+            if (duplicateExists) {
+                showToast(`الاسم "${cleanName}" مسجل مسبقاً في هذه المحاضرة!`, 'warning');
+                nameInput.focus();
+                return;
+            }
+
+            const signatureDataUrl = canvas.toDataURL('image/png');
+            const now = new Date();
+            const timeLabel = now.toLocaleTimeString('ar-IQ', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+
+            const newRecord = {
+                id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                name: cleanName,
+                timestamp: timeLabel,
+                signatureDataUrl,
+                representative: appState.activeRep,
+                createdAt: now.getTime()
+            };
+
+            appState.records.push(newRecord);
+            persistState(true);
+
+            // تصفير حقلي الاسم والتوقيع للطالب التالي بسلاسة
+            nameInput.value = '';
+            clearSignaturePad();
+            renderAttendanceTable();
+            updateCountsUI();
+
+            showToast(`تم تسجيل حضور وتوقيع (${cleanName}) بنجاح`);
+        }
+
+        // =====================================================================
+        // إدارة السجلات، الحذف المحمي بـ PIN، تقرير تليغرام، والطباعة PDF
+        // =====================================================================
+        function deleteRecordWithPin(recordId) {
+            if (appState.isStudentLockMode) return;
+            const target = appState.records.find((r) => r.id === recordId);
+            if (!target) return;
+
+            requestPinVerification(
+                'حذف سجل حضور (محمي بـ PIN)',
+                `أدخل الرمز السري لتأكيد حذف حضور الطالب "${target.name}".`,
+                () => {
+                    appState.records = appState.records.filter((r) => r.id !== recordId);
+                    persistState(true);
+                    renderAttendanceTable();
+                    updateCountsUI();
+                    showToast(`تم حذف سجل "${target.name}"`, 'warning');
+                }
+            );
+        }
+
+        function confirmClearLectureRecords() {
+            if (appState.isStudentLockMode) return;
+            if (appState.records.length === 0) {
+                showToast('جدول الحضور فارغ بالفعل', 'warning');
+                return;
+            }
+
+            openCustomConfirm(
+                'تصفير سجل المحاضرة الحالية',
+                `سيتم مسح جميع أسماء وتواقيع الحاضرين (${appState.records.length} طالب) لبدء محاضرة جديدة. تأكد من نسخ التقرير أو حفظ PDF أولاً.`,
+                () => {
+                    appState.records = [];
+                    persistState(true);
+                    renderAttendanceTable();
+                    updateCountsUI();
+                    showToast('تم تصفير سجل المحاضرة بنجاح');
+                }
+            );
+        }
+
+        function copyTelegramReport() {
+            if (appState.records.length === 0) {
+                showToast('لا يوجد طلاب مسجلون لإنشاء تقرير تليغرام', 'warning');
+                return;
+            }
+
+            const subject = (appState.lecture.subject || '').trim() || 'غير محدد';
+            const dtFormatted = formatDateTimeDisplay(appState.lecture.dateTime);
+
+            let report = `📋 *تقرير الحضور والتواقيع الإلكترونية*\n`;
+            report += `📚 *المادة:* ${subject}\n`;
+            report += `🕒 *التاريخ والوقت:* ${dtFormatted}\n`;
+            report += `👤 *الممثل النشط:* ${appState.activeRep}\n`;
+            if (appState.lastLockInfo) {
+                report += `🔒 *فتح وضع الطلاب بواسطة:* ${appState.lastLockInfo.rep} (${appState.lastLockInfo.timestamp})\n`;
+            }
+            report += `👥 *عدد الحضور:* ${appState.records.length}\n`;
+            report += `━━━━━━━━━━━━━━━\n`;
+
+            appState.records.forEach((rec, idx) => {
+                report += `${idx + 1}. ${rec.name} — ⏰ ${rec.timestamp} (${rec.representative})\n`;
+            });
+
+            copyTextFallback(report);
+            showToast('تم نسخ تقرير التليغرام! جاهز للصق فوراً');
+        }
+
+        function copyTextFallback(text) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+            } catch (err) {
+                console.error('فشل النسخ:', err);
+            }
+            document.body.removeChild(ta);
+        }
+
+        function triggerPrintPdfSheet() {
+            if (appState.records.length === 0) {
+                showToast('لا يوجد طلاب مسجلون لطباعة الكشف', 'warning');
+                return;
+            }
+            updatePrintHeaders();
+            window.print();
+        }
+
+        function updatePrintHeaders() {
+            const subject = (appState.lecture.subject || '').trim() || 'غير محدد';
+            const dtFormatted = formatDateTimeDisplay(appState.lecture.dateTime);
+            const openerInfo = appState.lastLockInfo
+                ? `${appState.activeRep} (فتح الجلسة: ${appState.lastLockInfo.rep})`
+                : appState.activeRep;
+
+            document.getElementById('printSubjectLine').textContent = `المادة: ${subject}`;
+            document.getElementById('printDateTimeLine').textContent = `التاريخ والوقت: ${dtFormatted}`;
+            document.getElementById('printRepLine').textContent = `الممثل: ${openerInfo}`;
+            document.getElementById('printTotalCount').textContent = appState.records.length;
+        }
+
+        function formatDateTimeDisplay(isoLocalStr) {
+            if (!isoLocalStr) return 'غير محدد';
+            const d = new Date(isoLocalStr);
+            if (Number.isNaN(d.getTime())) return isoLocalStr;
+            return d.toLocaleString('ar-IQ', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        // =====================================================================
+        // تحديث الواجهة وعرض الجدول
+        // =====================================================================
+        function syncFullUI(shouldResizeCanvas = true) {
+            const gateModal = document.getElementById('pinGateModal');
+            const workspace = document.getElementById('mainWorkspace');
+
+            if (!appState.isAuthenticated) {
+                gateModal.classList.remove('hidden');
+                gateModal.classList.add('flex');
+                workspace.classList.add('hidden');
+                selectRepGate(appState.activeRep);
+                return;
+            }
+
+            gateModal.classList.add('hidden');
+            gateModal.classList.remove('flex');
+            workspace.classList.remove('hidden');
+
+            // شارات الممثل النشط
+            document.getElementById('activeRepBadge').innerHTML = `
+                <i data-lucide="badge-check" class="w-3.5 h-3.5"></i>
+                <span>الممثل: ${escapeHtml(appState.activeRep)}</span>
+            `;
+            document.getElementById('setupRepName').textContent = appState.activeRep;
+
+            // حقول المحاضرة
+            const subjInput = document.getElementById('subjectNameInput');
+            const dtInput = document.getElementById('lectureDateTimeInput');
+            if (document.activeElement !== subjInput) {
+                subjInput.value = appState.lecture.subject || '';
+            }
+            if (document.activeElement !== dtInput) {
+                dtInput.value = appState.lecture.dateTime || '';
+            }
+
+            // سجل من فتح وضع تمرير الهاتف
+            const auditEl = document.getElementById('lastLockAuditText');
+            if (appState.lastLockInfo) {
+                auditEl.textContent = `آخر فتح لوضع الطلاب بواسطة: ${appState.lastLockInfo.rep} (${appState.lastLockInfo.timestamp})`;
+            } else {
+                auditEl.textContent = 'لم يتم تفعيل وضع تمرير الهاتف في هذه الجلسة بعد.';
+            }
+
+            // حالة وضع القفل وتمرير الهاتف للطلاب
+            const isLocked = Boolean(appState.isStudentLockMode);
+            document.getElementById('lectureSetupSection').classList.toggle('hidden', isLocked);
+            document.getElementById('adminReportSection').classList.toggle('hidden', isLocked);
+            document.getElementById('studentPassBanner').classList.toggle('hidden', !isLocked);
+            document.getElementById('kioskStatusBadge').classList.toggle('hidden', !isLocked);
+            document.getElementById('openSettingsBtn').classList.toggle('hidden', isLocked);
+            document.getElementById('lockGateBtn').classList.toggle('hidden', isLocked);
+
+            document.getElementById('passSubjectLabel').textContent = (appState.lecture.subject || '').trim() || 'محاضرة جامعية';
+            document.getElementById('passOpenedByLabel').textContent = appState.lastLockInfo ? appState.lastLockInfo.rep : appState.activeRep;
+
+            const lockBtn = document.getElementById('lockPassPhoneBtn');
+            const lockText = document.getElementById('lockPassText');
+            const lockIcon = document.getElementById('lockPassIcon');
+
+            if (isLocked) {
+                lockBtn.className = 'flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black bg-amber-400 hover:bg-amber-500 text-slate-950 shadow-md transition';
+                lockText.textContent = 'فتح القفل (PIN)';
+                lockIcon.setAttribute('data-lucide', 'unlock');
+            } else {
+                lockBtn.className = 'flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition';
+                lockText.textContent = 'قفل وتمرير الهاتف للطلاب';
+                lockIcon.setAttribute('data-lucide', 'lock');
+            }
+
+            updateCountsUI();
+            updatePrintHeaders();
+            renderAttendanceTable();
+            lucide.createIcons();
+
+            if (shouldResizeCanvas) {
+                requestAnimationFrame(() => resizeSignatureCanvas(true));
+            }
+        }
+
+        function updateCountsUI() {
+            const count = appState.records.length;
+            document.getElementById('headerRegisteredCount').textContent = `الحضور: ${count}`;
+            document.getElementById('reportCountInline').textContent = count;
+            document.getElementById('printTotalCount').textContent = count;
+        }
+
+        function renderAttendanceTable() {
+            const tbody = document.getElementById('attendanceRecordsTbody');
+
+            if (!appState.records || appState.records.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-10 px-4 text-center text-slate-400">
+                            <div class="flex flex-col items-center justify-center gap-1.5">
+                                <i data-lucide="file-signature" class="w-9 h-9 opacity-45"></i>
+                                <span class="text-sm font-bold text-slate-500">لا توجد سجلات حضور بعد</span>
+                                <span class="text-xs">فعّل وضع تمرير الهاتف ومرّر الجهاز للطلاب لتسجيل أسمائهم وتواقيعهم</span>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            tbody.innerHTML = appState.records.map((rec, idx) => `
+                <tr class="hover:bg-slate-50/90 transition">
+                    <td class="py-2.5 px-3 text-center font-extrabold text-slate-600">${idx + 1}</td>
+                    <td class="py-2.5 px-3 font-extrabold text-slate-900">${escapeHtml(rec.name)}</td>
+                    <td class="py-2.5 px-3 text-center text-xs font-bold text-slate-500" dir="ltr">${escapeHtml(rec.timestamp)}</td>
+                    <td class="py-2 px-3 text-center">
+                        ${
+                            rec.signatureDataUrl
+                                ? `<div class="inline-flex items-center justify-center bg-white border border-slate-200 rounded-xl px-2 py-1">
+                                       <img src="${rec.signatureDataUrl}" alt="توقيع ${escapeHtml(rec.name)}" class="h-10 max-w-[125px] object-contain">
+                                   </div>`
+                                : `<span class="text-xs text-slate-400">—</span>`
+                        }
+                    </td>
+                    <td class="py-2.5 px-3 text-center">
+                        <span class="inline-block text-xs font-extrabold px-2.5 py-1 rounded-lg ${
+                            rec.representative === 'علي'
+                                ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                                : 'bg-blue-50 text-blue-700 border border-blue-200'
+                        }">
+                            ${escapeHtml(rec.representative || 'اسماعيل')}
+                        </span>
+                    </td>
+                    <td class="py-2.5 px-3 text-center no-print">
+                        <button
+                            type="button"
+                            onclick="deleteRecordWithPin('${rec.id}')"
+                            title="حذف السجل (يتطلب PIN)"
+                            class="p-2 rounded-xl text-rose-600 hover:bg-rose-50 transition"
+                        >
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+
+            lucide.createIcons();
+        }
+
+        // =====================================================================
+        // أدوات التنبيهات والتأكيد المخصصة
+        // =====================================================================
+        let toastTimer = null;
+        function showToast(message, variant = 'success') {
+            const banner = document.getElementById('toastBanner');
+            const box = document.getElementById('toastBox');
+            const textEl = document.getElementById('toastText');
+
+            textEl.textContent = message;
+            box.className = 'flex items-center gap-2.5 px-5 py-3 rounded-2xl shadow-2xl text-xs sm:text-sm font-extrabold text-white ' +
+                (variant === 'error'
+                    ? 'bg-rose-600'
+                    : variant === 'warning'
+                    ? 'bg-amber-600'
+                    : 'bg-emerald-600');
+
+            banner.classList.remove('hidden');
+            requestAnimationFrame(() => {
+                banner.classList.remove('-translate-y-2', 'opacity-0');
+                banner.classList.add('translate-y-0', 'opacity-100');
+            });
+
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                banner.classList.remove('translate-y-0', 'opacity-100');
+                banner.classList.add('-translate-y-2', 'opacity-0');
+                setTimeout(() => banner.classList.add('hidden'), 250);
+            }, 3000);
+        }
+
+        function openCustomConfirm(title, desc, onProceed) {
+            const modal = document.getElementById('customConfirmModal');
+            document.getElementById('confirmModalTitle').textContent = title;
+            document.getElementById('confirmModalDesc').textContent = desc;
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const closeConfirm = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            };
+
+            document.getElementById('confirmCancelAction').onclick = closeConfirm;
+            document.getElementById('confirmProceedAction').onclick = () => {
+                closeConfirm();
+                if (typeof onProceed === 'function') onProceed();
+            };
+        }
+
+        function escapeHtml(unsafe) {
+            return String(unsafe || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // تهيئة التطبيق عند التحميل
+        window.addEventListener('resize', () => resizeSignatureCanvas(true));
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            loadStateFromStorage();
+            setupCrossTabSync();
+            syncFullUI(true);
+        });
+    </script>
+</body>
+</html>
